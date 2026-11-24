@@ -1,3 +1,5 @@
+## v1.78.0
+* Добавлены хелперы `cluster.RequireUserPermission` и `cluster.GetRequiredUserPermission` — декларация и чтение требуемого пользовательского права в `EndpointDescriptor` (хранится в `Extra` под ключом `cluster.RequiredUserPermission`, аналог `RequireAdminPermission`/`GetRequiredAdminPermission`)
 ## v1.77.1
 * Добавлен новый кастомный генератор схемы для экспортируемых в UI полей и для полей с обязательной ссылкой на переменную с типом SECRET
 ## v1.77.0
