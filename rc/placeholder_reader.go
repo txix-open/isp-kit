@@ -4,6 +4,9 @@ import (
 	"encoding/json"
 	"regexp"
 	"strings"
+
+	"github.com/txix-open/isp-kit/errors"
+	"github.com/txix-open/isp-kit/rc/schema"
 )
 
 var variableRefPattern = regexp.MustCompile(`_Var\((.*?)\)`)
@@ -38,29 +41,49 @@ func IsCompositeJSONString(value string) bool {
 // names (de-duplicated, in order of first occurrence). When skipComposite is
 // true, composite JSON string leaves are ignored.
 func collectVariableRefs(data []byte, skipComposite bool) (map[string][]string, error) {
+	var root any
+	err := json.Unmarshal(data, &root)
+	if err != nil {
+		return nil, errors.WithMessage(err, "unmarshal config value")
+	}
+
 	refs := make(map[string][]string)
-	_, err := TransformStringLeaves(data, func(path, value string) string {
-		if skipComposite && IsCompositeJSONString(value) {
-			return value
-		}
-		matches := variableRefPattern.FindAllStringSubmatch(value, -1)
-		if len(matches) == 0 {
-			return value
-		}
-		names := make([]string, 0, len(matches))
-		seen := make(map[string]struct{}, len(matches))
-		for _, m := range matches {
-			name := m[1]
-			if _, dup := seen[name]; dup {
-				continue
+	var collect func(node any, path []string)
+	collect = func(node any, path []string) {
+		switch v := node.(type) {
+		case map[string]any:
+			for key, child := range v {
+				collect(child, append(path, key))
 			}
-			seen[name] = struct{}{}
-			names = append(names, name)
+		case []any:
+			for _, item := range v {
+				collect(item, schema.ArraySegments(path))
+			}
+		case string:
+			if skipComposite && IsCompositeJSONString(v) {
+				return
+			}
+			matches := variableRefPattern.FindAllStringSubmatch(v, -1)
+			if len(matches) == 0 {
+				return
+			}
+			seen := make(map[string]struct{}, len(matches))
+			names := make([]string, 0, len(matches))
+			for _, m := range matches {
+				name := m[1]
+				if _, dup := seen[name]; dup {
+					continue
+				}
+				seen[name] = struct{}{}
+				names = append(names, name)
+			}
+			canonical := schema.CanonicalPath(path)
+			refs[canonical] = append(refs[canonical], names...)
 		}
-		refs[path] = append(refs[path], names...)
-		return value
-	})
-	return refs, err
+	}
+	collect(root, nil)
+
+	return refs, nil
 }
 
 func PlaceHolderReader(data []byte) (map[string][]string, error) {
