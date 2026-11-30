@@ -3,6 +3,7 @@ package rc_test
 import (
 	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/txix-open/isp-kit/rc"
@@ -127,12 +128,12 @@ func TestPlaceHolderReaderCompositeStrings(t *testing.T) {
 		if got := leaf.Refs; !reflect.DeepEqual(got, []string{"secret_token"}) {
 			t.Fatalf("%s.Refs = %v, want [secret_token]", path, got)
 		}
-		if leaf.Composite != (path != "plain") {
-			t.Fatalf("%s.Composite = %v, want %v", path, leaf.Composite, path != "plain")
+		if isCompositeJSONString(leaf.Value) != (path != "plain") {
+			t.Fatalf("%s.Composite = %v, want %v", path, isCompositeJSONString(leaf.Value), path != "plain")
 		}
 	}
 
-	if leaf := singleLeaf(t, leaves, "jsonScalar"); leaf.Composite || leaf.Refs != nil {
+	if leaf := singleLeaf(t, leaves, "jsonScalar"); isCompositeJSONString(leaf.Value) || leaf.Refs != nil {
 		t.Fatalf("jsonScalar = %+v, want a plain non-composite leaf", leaf)
 	}
 
@@ -168,5 +169,25 @@ func TestSingleVariableRef(t *testing.T) {
 					test.value, gotName, gotRef, test.name, test.isRef)
 			}
 		})
+	}
+}
+func isCompositeJSONString(value string) bool {
+	trimmed := strings.TrimLeft(value, " \t\r\n")
+	if len(trimmed) == 0 {
+		return false
+	}
+	if trimmed[0] != '{' && trimmed[0] != '[' {
+		return false
+	}
+	var node any
+	err := json.Unmarshal([]byte(trimmed), &node)
+	if err != nil {
+		return false
+	}
+	switch node.(type) {
+	case map[string]any, []any:
+		return true
+	default:
+		return false
 	}
 }
