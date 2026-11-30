@@ -91,19 +91,11 @@
 
 ### `func UIExposedPaths(data []byte) ([]string, error)`
 
-Читает JSON сгенерированной схемы и возвращает отсортированный список канонических путей полей, размеченных тегом `uiExposed`.
+Читает JSON сгенерированной схемы и возвращает отсортированный список dot-путей полей, размеченных тегом `uiExposed`. Элементы массивов рендерятся каноническим сегментом `.0`; результат совместим с путями строчных листьев конфигурации из `rc.PlaceHolderReader` и с `Field()` ошибок валидации схемы gojsonschema.
 
 ### `func SensitivePaths(data []byte) ([]string, error)`
 
 То же, но для тегов `sensitive`.
-
-### `func CanonicalPath(segments []string) string`
-
-Склеивает сегменты пути в каноническую строку с префиксом `$.`: `["a", "b"]` → `$.a.b`.
-
-### `func ArraySegments(path []string) []string`
-
-Добавляет сегмент массива: последний сегмент дополняется суффиксом `[]` (`["clients"]` → `["clients[]"]`). Результующие пути совместимы с путями строчных листьев конфигурации из пакета `rc` (`VariableRefReport`).
 
 ## Usage
 
@@ -140,10 +132,10 @@ gen := schema.NewGenerator()
 schemaJSON, _ := json.Marshal(gen.Generate(&MyConfig{}))
 
 paths, _ := schema.UIExposedPaths(schemaJSON)
-// ["$.oauth.clients[].clientId"]
+// ["oauth.clients.0.clientId"]
 
 sensitive, _ := schema.SensitivePaths(schemaJSON)
-// ["$.oauth.clients[].secret"]
+// ["oauth.clients.0.secret"]
 ```
 
-Полю-массиву, размеченному тегом (например, `[]string`), соответствует путь самого массива: `$.tags[]`.
+Полю-массиву, размеченному тегом (например, `[]string`), соответствует канонический путь элемента: `tags.0`.
