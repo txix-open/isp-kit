@@ -89,13 +89,7 @@
 - `schemaGen:"uiExposed"` — добавляет в `Extras` схемы поля ключ `x-ui-exposed: true`;
 - `schemaGen:"sensitive"` — добавляет ключ `x-sensitive: true`.
 
-### `func UIExposedPaths(data []byte) ([]string, error)`
-
-Читает JSON сгенерированной схемы и возвращает отсортированный список dot-путей полей, размеченных тегом `uiExposed`. Элементы массивов рендерятся каноническим сегментом `.0`; результат совместим с путями строчных листьев конфигурации из `rc.PlaceHolderReader` и с `Field()` ошибок валидации схемы gojsonschema.
-
-### `func SensitivePaths(data []byte) ([]string, error)`
-
-То же, но для тегов `sensitive`.
+Обход схем по этим keyword и обход конфигурации на плейсхолдеры — в `isp-config-service` (`service/module`): там же live политика секретных переменных и отчёт `config/config/audit`.
 
 ## Usage
 
@@ -130,12 +124,5 @@ type MyConfig struct {
 
 gen := schema.NewGenerator()
 schemaJSON, _ := json.Marshal(gen.Generate(&MyConfig{}))
-
-paths, _ := schema.UIExposedPaths(schemaJSON)
-// ["oauth.clients.0.clientId"]
-
-sensitive, _ := schema.SensitivePaths(schemaJSON)
-// ["oauth.clients.0.secret"]
+// в схеме: clientId с x-ui-exposed: true, secret с x-sensitive: true
 ```
-
-Полю-массиву, размеченному тегом (например, `[]string`), соответствует канонический путь элемента: `tags.0`.
