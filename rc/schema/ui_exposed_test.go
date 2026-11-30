@@ -84,10 +84,10 @@ func TestKeywordReader(t *testing.T) {
 	}
 
 	want := []string{
-		"$.extras",
-		"$.oauth.clients[].clientId",
-		"$.oauth.clients[].setting.loginEndpoint",
-		"$.secrets",
+		"extras",
+		"oauth.clients.0.clientId",
+		"oauth.clients.0.setting.loginEndpoint",
+		"secrets",
 	}
 	if !reflect.DeepEqual(paths, want) {
 		t.Fatalf("paths = %v, want %v", paths, want)
@@ -115,8 +115,8 @@ func TestKeywordReaderUnmarked(t *testing.T) {
 }
 
 // A uiExposed tag on a string slice marks the array node; the elements are
-// the exposed values, so the canonical path must match PlaceHolderReader's
-// $.arr[] element paths.
+// the exposed values, so the path must match PlaceHolderReader's element
+// paths under the array's own field.
 func TestKeywordReaderStringArray(t *testing.T) {
 	t.Parallel()
 
@@ -132,7 +132,7 @@ func TestKeywordReaderStringArray(t *testing.T) {
 	if err != nil {
 		t.Fatalf("UIExposedPaths: %v", err)
 	}
-	want := []string{"$.tags[]"}
+	want := []string{"tags.0"}
 	if !reflect.DeepEqual(paths, want) {
 		t.Fatalf("paths = %v, want %v", paths, want)
 	}
@@ -199,9 +199,9 @@ func TestSensitivePaths(t *testing.T) {
 	}
 
 	want := []string{
-		"$.oauth.clients[].secret",
-		"$.token",
-		"$.tokens[]",
+		"oauth.clients.0.secret",
+		"token",
+		"tokens.0",
 	}
 	if !reflect.DeepEqual(paths, want) {
 		t.Fatalf("paths = %v, want %v", paths, want)
@@ -223,8 +223,8 @@ func TestKeywordReaderIsolation(t *testing.T) {
 		t.Fatalf("UIExposedPaths: %v", err)
 	}
 	wantUI := []string{
-		"$.login",
-		"$.oauth.clients[].host",
+		"login",
+		"oauth.clients.0.host",
 	}
 	if !reflect.DeepEqual(uiPaths, wantUI) {
 		t.Fatalf("ui-exposed paths = %v, want %v", uiPaths, wantUI)
@@ -235,9 +235,9 @@ func TestKeywordReaderIsolation(t *testing.T) {
 		t.Fatalf("SensitivePaths: %v", err)
 	}
 	wantSensitive := []string{
-		"$.oauth.clients[].secret",
-		"$.token",
-		"$.tokens[]",
+		"oauth.clients.0.secret",
+		"token",
+		"tokens.0",
 	}
 	if !reflect.DeepEqual(sensitivePaths, wantSensitive) {
 		t.Fatalf("sensitive paths = %v, want %v", sensitivePaths, wantSensitive)

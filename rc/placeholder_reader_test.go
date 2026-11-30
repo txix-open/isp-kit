@@ -3,11 +3,32 @@ package rc_test
 import (
 	"encoding/json"
 	"reflect"
-	"sort"
 	"testing"
 
 	"github.com/txix-open/isp-kit/rc"
 )
+
+// singleLeaf returns the sole leaf at path, failing the test otherwise.
+func singleLeaf(t *testing.T, leaves map[string][]rc.Leaf, path string) rc.Leaf {
+	t.Helper()
+	atPath := leaves[path]
+	if len(atPath) != 1 {
+		t.Fatalf("path %q has %d leaves, want exactly one: %v", path, len(atPath), atPath)
+	}
+	return atPath[0]
+}
+
+// leafWithValue returns the leaf at path whose raw value matches.
+func leafWithValue(t *testing.T, leaves map[string][]rc.Leaf, path, value string) rc.Leaf {
+	t.Helper()
+	for _, leaf := range leaves[path] {
+		if leaf.Value == value {
+			return leaf
+		}
+	}
+	t.Fatalf("no leaf with value %q at path %q: %v", value, path, leaves[path])
+	return rc.Leaf{}
+}
 
 func TestPlaceHolderReader(t *testing.T) {
 	t.Parallel()
@@ -20,61 +41,64 @@ func TestPlaceHolderReader(t *testing.T) {
 		"nested": {"arr": [{"e": "_Var(d)"}, {"e": "x"}]}
 	}`)
 
-	refs, err := rc.PlaceHolderReader(data)
+	leaves, err := rc.PlaceHolderReader(data)
 	if err != nil {
 		t.Fatalf("PlaceHolderReader: %v", err)
 	}
 
-	if got := refs["$.secrets"]; !reflect.DeepEqual(got, []string{"secret_token"}) {
-		t.Fatalf("$.secrets = %v, want [secret_token]", got)
+	if got := singleLeaf(t, leaves, "secrets").Refs; !reflect.DeepEqual(got, []string{"secret_token"}) {
+		t.Fatalf("secrets.Refs = %v, want [secret_token]", got)
 	}
 
 	// Contains (not prefix), de-duplicated, in order of first occurrence.
-	if got := refs["$.mixed"]; !reflect.DeepEqual(got, []string{"a", "b"}) {
-		t.Fatalf("$.mixed = %v, want [a b]", got)
+	if got := singleLeaf(t, leaves, "mixed").Refs; !reflect.DeepEqual(got, []string{"a", "b"}) {
+		t.Fatalf("mixed.Refs = %v, want [a b]", got)
 	}
 
-	// Array elements collapse into one "[]" segment.
-	if got := refs["$.list[]"]; !reflect.DeepEqual(got, []string{"c"}) {
-		t.Fatalf("$.list[] = %v, want [c]", got)
+	// Array elements live under the field's canonical ".0" element path;
+	// every element is a leaf.
+	if got := leafWithValue(t, leaves, "list.0", "_Var(c)").Refs; !reflect.DeepEqual(got, []string{"c"}) {
+		t.Fatalf("list[c].Refs = %v, want [c]", got)
+	}
+	if got := leafWithValue(t, leaves, "list.0", "nope").Refs; got != nil {
+		t.Fatalf("list[nope].Refs = %v, want nil", got)
+	}
+	if got := leafWithValue(t, leaves, "nested.arr.0.e", "_Var(d)").Refs; !reflect.DeepEqual(got, []string{"d"}) {
+		t.Fatalf("nested.arr.e.Refs = %v, want [d]", got)
+	}
+	if len(leaves["nested.arr.0.e"]) != 2 {
+		t.Fatalf("nested.arr.e = %v, want 2 leaves", leaves["nested.arr.0.e"])
 	}
 
-	// Nested arrays use the same currency as the schema reader.
-	if got := refs["$.nested.arr[].e"]; !reflect.DeepEqual(got, []string{"d"}) {
-		t.Fatalf("$.nested.arr[].e = %v, want [d]", got)
-	}
-
-	if _, ok := refs["$.plain"]; ok {
-		t.Fatalf("$.plain must not be reported, got %v", refs)
+	// String leaves without references are reported too.
+	if got := singleLeaf(t, leaves, "plain").Refs; got != nil {
+		t.Fatalf("plain.Refs = %v, want nil", got)
 	}
 
 	// No spurious paths.
-	if len(refs) != 4 {
-		keys := make([]string, 0, len(refs))
-		for k := range refs {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		t.Fatalf("expected 4 paths, got %d: %v", len(refs), keys)
+	if len(leaves) != 5 {
+		t.Fatalf("expected 5 paths, got %d: %v", len(leaves), leaves)
 	}
 }
 
-func TestPlaceHolderReaderEmpty(t *testing.T) {
+func TestPlaceHolderReaderNonStringLeaves(t *testing.T) {
 	t.Parallel()
 
-	refs, err := rc.PlaceHolderReader([]byte(`{"a": "1", "b": {"c": []}}`))
+	leaves, err := rc.PlaceHolderReader([]byte(`{"a": 1, "b": null, "c": {"d": []}, "e": "x"}`))
 	if err != nil {
 		t.Fatalf("PlaceHolderReader: %v", err)
 	}
-	if len(refs) != 0 {
-		t.Fatalf("refs = %v, want empty", refs)
+	if len(leaves) != 1 {
+		t.Fatalf("leaves = %v, want a single string leaf", leaves)
 	}
 }
 
-func TestPlaceHolderReaderSkipsCompositeStrings(t *testing.T) {
+func TestPlaceHolderReaderCompositeStrings(t *testing.T) {
 	t.Parallel()
 
-	// composite values are JSON documents stored as plain strings
+	// Composite values are JSON documents stored as plain strings: they are
+	// reported with the Composite flag set, the consumer decides the policy
+	// (skip for the sensitive write check, report for the audit).
 	compositeObj, err := json.Marshal(map[string]any{"a": "_Var(secret_token)"})
 	if err != nil {
 		t.Fatalf("marshal composite object: %v", err)
@@ -87,69 +111,33 @@ func TestPlaceHolderReaderSkipsCompositeStrings(t *testing.T) {
 		"composite":     string(compositeObj),
 		"compositeList": string(compositeArr),
 		"plain":         "_Var(secret_token)",
-		"list":          []any{"_Var(secret_token)"},
 		"jsonScalar":    "42",
 	})
 	if err != nil {
 		t.Fatalf("marshal test data: %v", err)
 	}
 
-	refs, err := rc.PlaceHolderReader(data)
+	leaves, err := rc.PlaceHolderReader(data)
 	if err != nil {
 		t.Fatalf("PlaceHolderReader: %v", err)
 	}
 
-	if got := refs["$.plain"]; !reflect.DeepEqual(got, []string{"secret_token"}) {
-		t.Fatalf("$.plain = %v, want [secret_token]", got)
-	}
-	if got := refs["$.list[]"]; !reflect.DeepEqual(got, []string{"secret_token"}) {
-		t.Fatalf("$.list[] = %v, want [secret_token]", got)
-	}
-
-	for _, path := range []string{"$.composite", "$.compositeList", "$.jsonScalar"} {
-		if _, ok := refs[path]; ok {
-			t.Fatalf("%s must not be reported, got %v", path, refs)
+	for _, path := range []string{"composite", "compositeList", "plain"} {
+		leaf := singleLeaf(t, leaves, path)
+		if got := leaf.Refs; !reflect.DeepEqual(got, []string{"secret_token"}) {
+			t.Fatalf("%s.Refs = %v, want [secret_token]", path, got)
+		}
+		if leaf.Composite != (path != "plain") {
+			t.Fatalf("%s.Composite = %v, want %v", path, leaf.Composite, path != "plain")
 		}
 	}
-}
 
-func TestVariableRefReportIncludesCompositeStrings(t *testing.T) {
-	t.Parallel()
-
-	compositeObj, err := json.Marshal(map[string]any{"a": "_Var(secret_token)"})
-	if err != nil {
-		t.Fatalf("marshal composite object: %v", err)
-	}
-	compositeArr, err := json.Marshal([]any{"_Var(secret_token)"})
-	if err != nil {
-		t.Fatalf("marshal composite array: %v", err)
-	}
-	data, err := json.Marshal(map[string]any{
-		"composite":     string(compositeObj),
-		"compositeList": string(compositeArr),
-		"plain":         "_Var(secret_token)",
-	})
-	if err != nil {
-		t.Fatalf("marshal test data: %v", err)
+	if leaf := singleLeaf(t, leaves, "jsonScalar"); leaf.Composite || leaf.Refs != nil {
+		t.Fatalf("jsonScalar = %+v, want a plain non-composite leaf", leaf)
 	}
 
-	refs, err := rc.VariableRefReport(data)
-	if err != nil {
-		t.Fatalf("VariableRefReport: %v", err)
-	}
-
-	for _, path := range []string{"$.composite", "$.compositeList", "$.plain"} {
-		if got := refs[path]; !reflect.DeepEqual(got, []string{"secret_token"}) {
-			t.Fatalf("%s = %v, want [secret_token]", path, got)
-		}
-	}
-	if len(refs) != 3 {
-		keys := make([]string, 0, len(refs))
-		for k := range refs {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		t.Fatalf("expected 3 paths, got %d: %v", len(refs), keys)
+	if len(leaves) != 4 {
+		t.Fatalf("expected 4 paths, got %d: %v", len(leaves), leaves)
 	}
 }
 
@@ -178,37 +166,6 @@ func TestSingleVariableRef(t *testing.T) {
 			if gotRef != test.isRef || gotName != test.name {
 				t.Fatalf("SingleVariableRef(%q) = (%q, %v), want (%q, %v)",
 					test.value, gotName, gotRef, test.name, test.isRef)
-			}
-		})
-	}
-}
-
-func TestIsCompositeJSONString(t *testing.T) {
-	t.Parallel()
-
-	tests := map[string]struct {
-		value string
-		want  bool
-	}{
-		"object":          {"{\"a\": 1}", true},
-		"array":           {"[1, 2]", true},
-		"object indented": {"  \n\t{\"a\": 1}", true},
-		"empty object":    {"{}", true},
-		"empty array":     {"[]", true},
-		"empty string":    {"", false},
-		"whitespace":      {"   ", false},
-		"plain string":    {"_Var(name)", false},
-		"json scalar":     {"42", false},
-		"quoted scalar":   {"\"text\"", false},
-		"malformed":       {"{\"a\": ", false},
-		"brace tail":      {"{not json}", false},
-	}
-	for name, test := range tests {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-
-			if got := rc.IsCompositeJSONString(test.value); got != test.want {
-				t.Fatalf("IsCompositeJSONString(%q) = %v, want %v", test.value, got, test.want)
 			}
 		})
 	}
