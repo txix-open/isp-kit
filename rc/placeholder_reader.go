@@ -3,7 +3,6 @@ package rc
 import (
 	"encoding/json"
 	"regexp"
-	"strings"
 
 	"github.com/txix-open/bellows"
 	"github.com/txix-open/isp-kit/errors"
@@ -24,9 +23,8 @@ var (
 // (report-only) but counts their refs on ui-exposed paths, and the audit
 // reports them.
 type Leaf struct {
-	Value     string
-	Refs      []string
-	Composite bool
+	Value string
+	Refs  []string
 }
 
 // PlaceHolderReader walks the config document once and returns every string
@@ -50,9 +48,8 @@ func PlaceHolderReader(data []byte) (map[string][]Leaf, error) {
 		}
 		path := arrayIndexPattern.ReplaceAllString(key, ".0")
 		leaves[path] = append(leaves[path], Leaf{
-			Value:     value,
-			Refs:      variableRefs(value),
-			Composite: isCompositeJSONString(value),
+			Value: value,
+			Refs:  variableRefs(value),
 		})
 	}
 
@@ -77,31 +74,6 @@ func variableRefs(value string) []string {
 		names = append(names, name)
 	}
 	return names
-}
-
-// isCompositeJSONString reports whether value is a JSON-encoded composite
-// value: a non-empty string that, trimmed of surrounding whitespace, starts
-// with '{' or '[' and unmarshals to a JSON object or array. JSON scalars
-// ("42", "\"text\"") and malformed JSON are not composite.
-func isCompositeJSONString(value string) bool {
-	trimmed := strings.TrimLeft(value, " \t\r\n")
-	if len(trimmed) == 0 {
-		return false
-	}
-	if trimmed[0] != '{' && trimmed[0] != '[' {
-		return false
-	}
-	var node any
-	err := json.Unmarshal([]byte(trimmed), &node)
-	if err != nil {
-		return false
-	}
-	switch node.(type) {
-	case map[string]any, []any:
-		return true
-	default:
-		return false
-	}
 }
 
 // SingleVariableRef reports whether value consists of exactly one _Var(name)
