@@ -45,6 +45,17 @@
 
 Сгенерировать JSON-схему для переданной структуры.
 
+## Constants
+
+Встроенные булевые keyword-генераторы:
+
+| Константа | Значение | Назначение |
+|---------|---------|-----------|
+| `UIExposedTag` | `uiExposed` | Имя значения тега `schemaGen` для полей, отображаемых в UI |
+| `UIExposedKeyword` | `x-ui-exposed` | Ключ в `Extras` сгенерированной схемы для таких полей |
+| `SensitiveTag` | `sensitive` | Имя значения тега `schemaGen` для секретных полей |
+| `SensitiveKeyword` | `x-sensitive` | Ключ в `Extras` сгенерированной схемы для таких полей |
+
 ## Functions
 
 ### `func GetNameAndRequiredFlag(field reflect.StructField) (string, bool)`
@@ -66,6 +77,20 @@
   - `max=10` ограничение максимальной длины/значения,
   - `oneof='val1' 'val2'` — перечисление допустимых значений.
 
+### `func GetFieldName(field reflect.StructField) (string, bool)`
+
+- Имя поля по тегу `json`, либо имя поля в camelCase, если явного имени нет.
+- Возвращает `false`, если поле исключено из сериализации (`json:"-"`).
+
+### Встроенные keyword-генераторы
+
+Пакет регистрирует два встроенных генератора, подключаемых тегом `schemaGen`:
+
+- `schemaGen:"uiExposed"` — добавляет в `Extras` схемы поля ключ `x-ui-exposed: true`;
+- `schemaGen:"sensitive"` — добавляет ключ `x-sensitive: true`.
+
+Обход схем по этим keyword и обход конфигурации на плейсхолдеры — в `isp-config-service` (`service/module`): там же live политика секретных переменных и отчёт `config/config/audit`.
+
 ## Usage
 
 ### Default usage flow
@@ -79,4 +104,25 @@ type MyConfig struct {
 gen := schema.NewGenerator()
 jsonSchema := gen.Generate(MyConfig{})
 // jsonSchema теперь содержит JSON-схему с ограничениями и описаниями
+```
+
+### uiExposed / sensitive tags
+
+```go
+type OauthClient struct {
+	ClientId string `json:"clientId" schemaGen:"uiExposed" schema:"ID клиента"`
+	Secret   string `json:"secret" schemaGen:"sensitive"`
+}
+
+type Oauth struct {
+	Clients []OauthClient `json:"clients"`
+}
+
+type MyConfig struct {
+	Oauth *Oauth `json:"oauth"`
+}
+
+gen := schema.NewGenerator()
+schemaJSON, _ := json.Marshal(gen.Generate(&MyConfig{}))
+// в схеме: clientId с x-ui-exposed: true, secret с x-sensitive: true
 ```
