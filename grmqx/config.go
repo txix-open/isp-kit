@@ -24,7 +24,7 @@ type Connection struct {
 	Host     string `validate:"required" schema:"Хост"`
 	Port     int    `validate:"required" schema:"Порт"`
 	Username string `schema:"Логин"`
-	Password string `schema:"Пароль"`
+	Password string `schemaGen:"sensitive" schema:"Пароль"`
 	Vhost    string `schema:"Виртуальный хост"`
 }
 

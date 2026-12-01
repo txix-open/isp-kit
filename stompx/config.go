@@ -39,7 +39,7 @@ type ConsumerConfig struct {
 	// Username is the username for authentication.
 	Username string `schema:"Имя пользователя"`
 	// Password is the password for authentication.
-	Password string `schema:"Пароль"`
+	Password string `schemaGen:"sensitive" schema:"Пароль"`
 	// ConnHeaders are additional connection headers.
 	ConnHeaders map[string]string `schema:"Дополнительные параметры подключения"`
 }
@@ -93,7 +93,7 @@ type PublisherConfig struct {
 	// Username is the username for authentication.
 	Username string `schema:"Имя пользователя"`
 	// Password is the password for authentication.
-	Password string `schema:"Пароль"`
+	Password string `schemaGen:"sensitive" schema:"Пароль"`
 	// ConnHeaders are additional connection headers.
 	ConnHeaders map[string]string `schema:"Дополнительные параметры подключения"`
 }

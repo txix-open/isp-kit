@@ -1,3 +1,5 @@
+## v1.78.0
+* Поля `Password` встроенных конфигурационных структур `dbx.Config`, `kafkax.Auth`, `grmqx.Connection`, `stompx.ConsumerConfig`, `stompx.PublisherConfig` и поле `kafkax.TLS.PrivateKey` помечены тегом `schemaGen:"sensitive"` — в схеме конфигурации модуля на этих полях генерируется `x-sensitive: true` (обязательная ссылка на переменную типа SECRET)
 ## v1.77.1
 * Добавлен новый кастомный генератор схемы для экспортируемых в UI полей и для полей с обязательной ссылкой на переменную с типом SECRET
 ## v1.77.0
