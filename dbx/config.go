@@ -11,7 +11,7 @@ type Config struct {
 	Port               int               `validate:"required" schema:"Порт"`
 	Database           string            `validate:"required" schema:"База данных"`
 	Username           string            `schema:"Логин"`
-	Password           string            `schema:"Пароль"`
+	Password           string            `schemaGen:"sensitive" schema:"Пароль"`
 	Schema             string            `schema:"Схема"`
 	MaxOpenConn        int               `schema:"Максимально количество соединений,если <=0 - используется значение по умолчанию равное cpu * 10"`
 	MaxConnIdleTimeSec int               `schema:"Максимальное время простоя подключения в секундах,если <=0 - используется значения по умолчанию равное 90"`
