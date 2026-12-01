@@ -25,13 +25,13 @@ type Auth struct {
 	Mechanism *string `validate:"oneof=SASL/PLAIN SASL/SCRAM NO_AUTH" schema:"Механизм аутентификации может принимать значения 'SASL/PLAIN', 'SASL/SCRAM' или 'NO_AUTH' (без аутентификации)"`
 	ScramType *string `validate:"oneof=SHA256 SHA512" schema:"Алгоритм используемый в механизме SASL/SCRAM, может принимать значения 'SHA256' или 'SHA512'"`
 	Username  string  `schema:"Логин"`
-	Password  string  `schema:"Пароль"`
+	Password  string  `schemaGen:"sensitive" schema:"Пароль"`
 }
 
 // TLS holds TLS configuration for secure connections to Kafka.
 type TLS struct {
 	RootCA             *string `schema:"Корневой сертификат"`
-	PrivateKey         *string `schema:"Закрытый ключ"`
+	PrivateKey         *string `schemaGen:"sensitive" schema:"Закрытый ключ"`
 	Certificate        *string `schema:"Сертификат клиента"`
 	InsecureSkipVerify bool    `schema:"Пропуск проверки сертификатов"`
 }
