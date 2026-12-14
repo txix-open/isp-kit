@@ -1,3 +1,5 @@
+## v1.79.0
+* Добавлены хелперы `cluster.RequireUserPermission` и `cluster.GetRequiredUserPermission` — декларация и чтение требуемого пользовательского права в `EndpointDescriptor` (хранится в `Extra` под ключом `cluster.RequiredUserPermission`, аналог `RequireAdminPermission`/`GetRequiredAdminPermission`)
 ## v1.78.0
 * Поля `Password` встроенных конфигурационных структур `dbx.Config`, `kafkax.Auth`, `grmqx.Connection`, `stompx.ConsumerConfig`, `stompx.PublisherConfig` и поле `kafkax.TLS.PrivateKey` помечены тегом `schemaGen:"sensitive"` — в схеме конфигурации модуля на этих полях генерируется `x-sensitive: true` (обязательная ссылка на переменную типа SECRET)
 ## v1.77.1
