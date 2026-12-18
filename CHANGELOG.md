@@ -1,3 +1,5 @@
+## v1.79.1
+* Добавлено поле `DeliveryTimeoutSec` в `kafkax.PublisherConfig` — максимальное время жизни записи от постановки в очередь до подтверждения (по умолчанию 25 секунд)
 ## v1.79.0
 * Добавлены хелперы `cluster.RequireUserPermission` и `cluster.GetRequiredUserPermission` — декларация и чтение требуемого пользовательского права в `EndpointDescriptor` (хранится в `Extra` под ключом `cluster.RequiredUserPermission`, аналог `RequireAdminPermission`/`GetRequiredAdminPermission`)
 ## v1.78.0
