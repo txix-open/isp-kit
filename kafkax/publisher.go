@@ -17,6 +17,7 @@ import (
 
 const (
 	defaultWriteTimeoutSec       = 10
+	defaultDeliveryTimeoutSec    = 25
 	defaultMaxMsgSizeMb          = 64
 	defaultBatchSizePerPartition = 10
 	defaultBatchTimeoutMs        = 500
@@ -30,7 +31,8 @@ type PublisherConfig struct {
 	MaxMsgSizeMbPerPartition   int32    `schema:"Максимальный размер сообщений в Мб, по умолчанию 64 Мб"`
 	BatchSizePerPartition      int      `schema:"Количество буферизованных сообщений в пакетной отправке, по умолчанию 10"`
 	BatchTimeoutPerPartitionMs *int     `schema:"Периодичность записи батчей в кафку в мс, по умолчанию 500 мс"`
-	WriteTimeoutSec            *int     `schema:"Таймаут отправки сообщений, по умолчанию 10 секунд"`
+	WriteTimeoutSec            *int     `schema:"Таймаут ответа брокера на один produce-запрос, по умолчанию 10 секунд"`
+	DeliveryTimeoutSec         *int     `schema:"Максимальное время жизни записи от постановки в очередь до подтверждения, по умолчанию 25 секунд"`
 	RequiredAckLevel           int      `schema:"Количество подтверждений реплик разделов для получения ответа на запрос отправки сообщения"`
 	Auth                       *Auth    `schema:"Параметры аутентификации"`
 	TLS                        *TLS     `schema:"Данные для установки TLS-соединения"`
@@ -59,6 +61,16 @@ func (p PublisherConfig) GetWriteTimeout() time.Duration {
 		return time.Duration(defaultWriteTimeoutSec) * time.Second
 	}
 	return time.Duration(*p.WriteTimeoutSec) * time.Second
+}
+
+// GetDeliveryTimeout returns the delivery timeout duration. Returns 25 seconds
+// by default if not configured. Must be bigger than WriteTimeoutSec +
+// GetBatchTimeoutPerPartition (linger).
+func (p PublisherConfig) GetDeliveryTimeout() time.Duration {
+	if p.DeliveryTimeoutSec == nil {
+		return time.Duration(defaultDeliveryTimeoutSec) * time.Second
+	}
+	return time.Duration(*p.DeliveryTimeoutSec) * time.Second
 }
 
 // GetMaxMessageSizePerPartition returns the maximum message size per partition
@@ -124,6 +136,7 @@ func (p PublisherConfig) DefaultPublisher(
 	opts := []kgo.Opt{
 		kgo.SeedBrokers(p.Addresses...),
 		kgo.ProduceRequestTimeout(p.GetWriteTimeout()),
+		kgo.RecordDeliveryTimeout(p.GetDeliveryTimeout()),
 		kgo.DisableIdempotentWrite(),
 		kgo.RequiredAcks(p.GetRequiredAckLevel()),
 		kgo.ProducerBatchMaxBytes(p.GetMaxMessageSizePerPartition() * bytesInMb),
